@@ -1,5 +1,6 @@
 package crsv.fisioterapia.Entities;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
@@ -11,8 +12,8 @@ import java.time.LocalDate;
 @Table(name="PACIENTES")
 @Getter
 @Setter
-@ToString
-@EqualsAndHashCode
+@ToString(exclude = {"expediente", "responsable"}) // Evita recursión de Lombok
+@EqualsAndHashCode(exclude = {"expediente", "responsable"}) // Evita recursión de Lombok
 public class PacientesEntity {
 
     @Id
@@ -21,8 +22,6 @@ public class PacientesEntity {
     @SequenceGenerator(name = "seq_Pacientes", sequenceName = "seq_Pacientes", allocationSize = 1)
     private Long id;
 
-    // Se mapea a la columna física en Oracle. Asegúrate de haber ejecutado:
-    // ALTER TABLE PACIENTES ADD NOMBRE VARCHAR2(255);
     @Column(name = "NOMBRE")
     private String nombre;
 
@@ -53,6 +52,7 @@ public class PacientesEntity {
     // Relación uno a uno con la tabla Expedientes
     @OneToOne(cascade = CascadeType.ALL)
     @JoinColumn(name = "IDEXPEDIENTE", referencedColumnName = "IDEXPEDIENTE")
+    @JsonIgnoreProperties("paciente") // Rompe el bucle infinito al serializar a JSON
     private ExpedientesEntity expediente;
 
     // Relación muchos a uno con Usuarios
@@ -67,5 +67,6 @@ public class PacientesEntity {
 
     // Relación inversa con ResponsableEntity
     @OneToOne(mappedBy = "paciente", cascade = CascadeType.ALL)
+    @JsonIgnoreProperties("paciente") // Aseguramos romper ciclo también con el responsable si es bidireccional
     private ResponsableEntity responsable;
 }

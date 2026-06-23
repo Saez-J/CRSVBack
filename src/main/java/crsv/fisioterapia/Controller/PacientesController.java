@@ -3,6 +3,8 @@ package crsv.fisioterapia.Controller;
 import crsv.fisioterapia.Models.DTO.PacientesDTO;
 import crsv.fisioterapia.Service.PacientesService;
 import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +19,9 @@ import java.util.Map;
 @RequestMapping("/ApiPacientes")
 @CrossOrigin(origins = "*")
 public class PacientesController {
+
+    // Declaración nativa del Logger para solucionar el error de compilación
+    private static final Logger log = LoggerFactory.getLogger(PacientesController.class);
 
     @Autowired
     private PacientesService service;
@@ -39,7 +44,7 @@ public class PacientesController {
         }
 
         try {
-            // 2. Llamada al servicio que ahora maneja la lógica de menores de edad
+            // 2. Llamada al servicio que maneja la lógica de menores de edad
             PacientesDTO respuesta = service.registrarNuevoPaciente(json);
 
             return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
@@ -90,20 +95,26 @@ public class PacientesController {
                     "data", actualizado
             ));
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(Map.of("status", "Error", "detail", e.getMessage()));
+            // Cambiamos temporalmente a 500 y mapeamos a "mensaje" para que tu JS lo capture en el alert
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("status", "Error", "mensaje", "Fallo crítico en el servidor: " + e.getMessage()));
         }
     }
 
-    // --- ELIMINAR ---
+    // --- ELIMINAR (Estructura Ideal Estándar) ---
     @DeleteMapping("/Eliminar/{id}")
     public ResponseEntity<?> eliminar(@PathVariable Long id) {
         try {
             service.eliminarPaciente(id);
-            return ResponseEntity.ok(Map.of("status", "Success", "mensaje", "Registro eliminado correctamente"));
+            // Retorna HTTP 204 (No Content) sin cuerpo, perfectamente compatible con el nuevo JS
+            return ResponseEntity.noContent().build();
         } catch (Exception e) {
+            // Registra el error detallado de forma segura en la consola de Spring Boot
+            log.error("Error al eliminar el paciente con ID {}: {}", id, e.getMessage());
+
+            // Retorna un HTTP 500 con la clave "mensaje" sincronizada para capturarla en el alert
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("status", "Error", "detail", e.getMessage()));
+                    .body(Map.of("status", "Error", "mensaje", "No se pudo eliminar el registro: " + e.getMessage()));
         }
     }
 }

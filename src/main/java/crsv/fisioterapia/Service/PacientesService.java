@@ -92,10 +92,54 @@ public class PacientesService {
         PacientesEntity paciente = pacienteRepo.findById(id)
                 .orElseThrow(() -> new RuntimeException("No existe el paciente con ID: " + id));
 
-        mapearDtoAEntity(json, paciente);
+        // Validaciones minuciosas campo por campo para evitar la sobrescritura con nulos
+        if (json.getNombre() != null && !json.getNombre().trim().isEmpty()) {
+            paciente.setNombre(json.getNombre());
+        }
+        if (json.getDui() != null && !json.getDui().trim().isEmpty()) {
+            paciente.setDui(json.getDui());
+        }
+        if (json.getDue() != null && !json.getDue().trim().isEmpty()) {
+            paciente.setDue(json.getDue());
+        }
+        if (json.getFechaNacimiento() != null) {
+            paciente.setFechaNacimiento(json.getFechaNacimiento());
+        }
+        if (json.getTelefono() != null && !json.getTelefono().trim().isEmpty()) {
+            paciente.setTelefono(json.getTelefono());
+        }
+        if (json.getMunicipio() != null && !json.getMunicipio().trim().isEmpty()) {
+            paciente.setMunicipio(json.getMunicipio());
+        }
+        if (json.getDireccion() != null && !json.getDireccion().trim().isEmpty()) {
+            paciente.setDireccion(json.getDireccion());
+        }
+        if (json.getEscolaridad() != null && !json.getEscolaridad().trim().isEmpty()) {
+            paciente.setEscolaridad(json.getEscolaridad());
+        }
+        if (json.getEstadoCivil() != null && !json.getEstadoCivil().trim().isEmpty()) {
+            paciente.setEstadoCivil(json.getEstadoCivil());
+        }
 
+        // Actualización condicional del departamento relacional
         if (json.getIdDepartamento() != null) {
             deptoRepo.findById(json.getIdDepartamento()).ifPresent(paciente::setDepartamento);
+        }
+
+        // Manejo y actualización selectiva de los datos del responsable si aplican
+        if (json.getResponsableNombre() != null) {
+            ResponsableEntity responsable = paciente.getResponsable();
+            if (responsable == null) {
+                responsable = new ResponsableEntity();
+                responsable.setPaciente(paciente);
+            }
+            if (json.getResponsableNombre().getNombre() != null) responsable.setNombre(json.getResponsableNombre().getNombre());
+            if (json.getResponsableNombre().getApellido() != null) responsable.setApellido(json.getResponsableNombre().getApellido());
+            if (json.getResponsableNombre().getDui() != null) responsable.setDui(json.getResponsableNombre().getDui());
+            if (json.getResponsableNombre().getTelefono() != null) responsable.setTelefono(json.getResponsableNombre().getTelefono());
+            if (json.getResponsableNombre().getParentesco() != null) responsable.setParentesco(json.getResponsableNombre().getParentesco());
+
+            paciente.setResponsable(responsable);
         }
 
         return convertirADTO(pacienteRepo.save(paciente));
