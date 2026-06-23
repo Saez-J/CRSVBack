@@ -6,10 +6,13 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
 
+import java.util.List;
+
 @Getter
 @Setter
 @ToString
 public class CitaFisioterapiaDTO {
+
     private Long id;
 
     @NotNull(message = "La edad es obligatoria")
@@ -24,38 +27,28 @@ public class CitaFisioterapiaDTO {
     @NotBlank(message = "La historia clínica es obligatoria")
     private String historiaClinica;
 
-    private String evaluacionPalpatoria;
-    private String tono;
-    private String trofismo;
-    private String piel;
-    private String inflamacion;
-    private String cicatriz;
-    private String estadoPiel;
-    private String edema;
-    private String sensibilidadSuperficial;
-    private String sensibilidadProfunda;
-    private String examenPostural;
-    private String evaluacionMuscular;
-    private String evaluacionArticular;
-    private String pruebasARealizar;
-    private String positivoNegativo;
-    private String observaciones;
-    private String usoAditamentos;
-    private String usoAditamentoTipo;
     private String objetivosPlanTratamiento;
-
-    // Mapeo híbrido de marchas y apoyos
-    private Long idTipoMarcha;        // Puede venir null si escribe texto libre
-    private String detalleMarchaExtra; // Puede venir null si selecciona botón fijo
-    private Long idTipoApoyo;         // Puede venir null si escribe texto libre
-    private String detalleApoyoExtra;  // Puede venir null si selecciona botón fijo
 
     @NotNull(message = "El ID del paciente es necesario")
     private Long idPaciente;
 
-    @NotNull(message = "El ID del expediente es necesario")
-    private Long idExpediente;
-
     @NotNull(message = "El ID del licenciado es necesario")
     private Long idLicenciado;
+
+    // IDs de modalidades y técnicas seleccionadas (pueden ser varios)
+    private List<Long> idsModalidades;
+    private List<Long> idsTecnicas;
+
+    // Para lectura: devuelve los detalles del plan de tratamiento
+    private List<DetalleDTO> detallesPlanTratamiento;
+
+    @Getter
+    @Setter
+    public static class DetalleDTO {
+        private Long idDetalle;
+        private Long idModalidad;
+        private String nombreModalidad;
+        private Long idTecnica;
+        private String nombreTecnica;
+    }
 }

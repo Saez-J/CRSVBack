@@ -7,7 +7,6 @@ import crsv.fisioterapia.Models.DTO.PacientesDTO;
 import crsv.fisioterapia.Repositories.DepartamentosRepository;
 import crsv.fisioterapia.Repositories.PacientesRepository;
 import crsv.fisioterapia.Repositories.ResponsableRepository;
-import crsv.fisioterapia.Repositories.UsuariosRepository;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,14 +21,9 @@ import java.util.stream.Collectors;
 @Slf4j
 public class PacientesService {
 
-    @Autowired
-    private PacientesRepository pacienteRepo;
-    @Autowired
-    private UsuariosRepository usuarioRepo;
-    @Autowired
-    private DepartamentosRepository deptoRepo;
-    @Autowired
-    private ResponsableRepository responsableRepo;
+    @Autowired private PacientesRepository pacienteRepo;
+    @Autowired private DepartamentosRepository deptoRepo;
+    @Autowired private ResponsableRepository responsableRepo;
 
     public List<PacientesDTO> obtenerTodos() {
         try {
@@ -42,39 +36,44 @@ public class PacientesService {
         }
     }
 
+    public PacientesDTO obtenerPorId(Long id) {
+        PacientesEntity paciente = pacienteRepo.findById(id)
+                .orElseThrow(() -> new ExceptionUsuarioNoEncontrado("Paciente no encontrado con ID: " + id));
+        return convertirADTO(paciente);
+    }
+
     @Transactional
     public PacientesDTO registrarNuevoPaciente(PacientesDTO json) {
         try {
-            UsuariosEntity usuario = usuarioRepo.findById(json.getIdUsuario())
-                    .orElseThrow(() -> new ExceptionUsuarioNoEncontrado("Usuario base no existe"));
-
             DepartamentosEntity depto = deptoRepo.findById(json.getIdDepartamento())
                     .orElseThrow(() -> new RuntimeException("Departamento no válido"));
 
+            // Crear expediente automáticamente
             ExpedientesEntity expediente = new ExpedientesEntity();
-            // Generación simple de número de expediente
-            expediente.setNumeroExpediente(System.currentTimeMillis() / 1000);
+            expediente.setNumeroExpediente(
+                    json.getNumeroExpediente() != null
+                            ? json.getNumeroExpediente()
+                            : System.currentTimeMillis() / 1000
+            );
 
             PacientesEntity paciente = new PacientesEntity();
             mapearDtoAEntity(json, paciente);
-
-            paciente.setUsuario(usuario);
             paciente.setDepartamento(depto);
             paciente.setExpediente(expediente);
 
-            // Lógica para menores de edad y responsables
+            // Lógica de responsable para menores de edad
             if (json.getFechaNacimiento() != null) {
                 int edad = Period.between(json.getFechaNacimiento(), LocalDate.now()).getYears();
                 if (edad < 18) {
-                    if (json.getResponsableNombre() == null) {
+                    if (json.getResponsable() == null) {
                         throw new RuntimeException("Se requiere un responsable para pacientes menores de edad.");
                     }
                     ResponsableEntity responsable = new ResponsableEntity();
-                    responsable.setNombre(json.getResponsableNombre().getNombre());
-                    responsable.setApellido(json.getResponsableNombre().getApellido());
-                    responsable.setDui(json.getResponsableNombre().getDui());
-                    responsable.setTelefono(json.getResponsableNombre().getTelefono());
-                    responsable.setParentesco(json.getResponsableNombre().getParentesco());
+                    responsable.setNombre(json.getResponsable().getNombre());
+                    responsable.setApellido(json.getResponsable().getApellido());
+                    responsable.setDui(json.getResponsable().getDui());
+                    responsable.setTelefono(json.getResponsable().getTelefono());
+                    responsable.setParentesco(json.getResponsable().getParentesco());
                     responsable.setPaciente(paciente);
                     paciente.setResponsable(responsable);
                 }
@@ -92,53 +91,32 @@ public class PacientesService {
         PacientesEntity paciente = pacienteRepo.findById(id)
                 .orElseThrow(() -> new RuntimeException("No existe el paciente con ID: " + id));
 
-        // Validaciones minuciosas campo por campo para evitar la sobrescritura con nulos
-        if (json.getNombre() != null && !json.getNombre().trim().isEmpty()) {
-            paciente.setNombre(json.getNombre());
-        }
-        if (json.getDui() != null && !json.getDui().trim().isEmpty()) {
-            paciente.setDui(json.getDui());
-        }
-        if (json.getDue() != null && !json.getDue().trim().isEmpty()) {
-            paciente.setDue(json.getDue());
-        }
-        if (json.getFechaNacimiento() != null) {
-            paciente.setFechaNacimiento(json.getFechaNacimiento());
-        }
-        if (json.getTelefono() != null && !json.getTelefono().trim().isEmpty()) {
-            paciente.setTelefono(json.getTelefono());
-        }
-        if (json.getMunicipio() != null && !json.getMunicipio().trim().isEmpty()) {
-            paciente.setMunicipio(json.getMunicipio());
-        }
-        if (json.getDireccion() != null && !json.getDireccion().trim().isEmpty()) {
-            paciente.setDireccion(json.getDireccion());
-        }
-        if (json.getEscolaridad() != null && !json.getEscolaridad().trim().isEmpty()) {
-            paciente.setEscolaridad(json.getEscolaridad());
-        }
-        if (json.getEstadoCivil() != null && !json.getEstadoCivil().trim().isEmpty()) {
-            paciente.setEstadoCivil(json.getEstadoCivil());
-        }
+        if (json.getNombre() != null && !json.getNombre().trim().isEmpty()) paciente.setNombre(json.getNombre());
+        if (json.getDui() != null && !json.getDui().trim().isEmpty()) paciente.setDui(json.getDui());
+        if (json.getDue() != null && !json.getDue().trim().isEmpty()) paciente.setDue(json.getDue());
+        if (json.getFechaNacimiento() != null) paciente.setFechaNacimiento(json.getFechaNacimiento());
+        if (json.getTelefono() != null && !json.getTelefono().trim().isEmpty()) paciente.setTelefono(json.getTelefono());
+        if (json.getMunicipio() != null && !json.getMunicipio().trim().isEmpty()) paciente.setMunicipio(json.getMunicipio());
+        if (json.getDireccion() != null && !json.getDireccion().trim().isEmpty()) paciente.setDireccion(json.getDireccion());
+        if (json.getEscolaridad() != null && !json.getEscolaridad().trim().isEmpty()) paciente.setEscolaridad(json.getEscolaridad());
+        if (json.getEstadoCivil() != null && !json.getEstadoCivil().trim().isEmpty()) paciente.setEstadoCivil(json.getEstadoCivil());
 
-        // Actualización condicional del departamento relacional
         if (json.getIdDepartamento() != null) {
             deptoRepo.findById(json.getIdDepartamento()).ifPresent(paciente::setDepartamento);
         }
 
-        // Manejo y actualización selectiva de los datos del responsable si aplican
-        if (json.getResponsableNombre() != null) {
+        // Actualizar o crear responsable si se envía
+        if (json.getResponsable() != null) {
             ResponsableEntity responsable = paciente.getResponsable();
             if (responsable == null) {
                 responsable = new ResponsableEntity();
                 responsable.setPaciente(paciente);
             }
-            if (json.getResponsableNombre().getNombre() != null) responsable.setNombre(json.getResponsableNombre().getNombre());
-            if (json.getResponsableNombre().getApellido() != null) responsable.setApellido(json.getResponsableNombre().getApellido());
-            if (json.getResponsableNombre().getDui() != null) responsable.setDui(json.getResponsableNombre().getDui());
-            if (json.getResponsableNombre().getTelefono() != null) responsable.setTelefono(json.getResponsableNombre().getTelefono());
-            if (json.getResponsableNombre().getParentesco() != null) responsable.setParentesco(json.getResponsableNombre().getParentesco());
-
+            if (json.getResponsable().getNombre() != null) responsable.setNombre(json.getResponsable().getNombre());
+            if (json.getResponsable().getApellido() != null) responsable.setApellido(json.getResponsable().getApellido());
+            if (json.getResponsable().getDui() != null) responsable.setDui(json.getResponsable().getDui());
+            if (json.getResponsable().getTelefono() != null) responsable.setTelefono(json.getResponsable().getTelefono());
+            if (json.getResponsable().getParentesco() != null) responsable.setParentesco(json.getResponsable().getParentesco());
             paciente.setResponsable(responsable);
         }
 
@@ -152,6 +130,8 @@ public class PacientesService {
         }
         pacienteRepo.deleteById(id);
     }
+
+    // ---- MÉTODOS PRIVADOS ----
 
     private void mapearDtoAEntity(PacientesDTO dto, PacientesEntity entity) {
         entity.setNombre(dto.getNombre());
@@ -178,7 +158,6 @@ public class PacientesService {
         dto.setEscolaridad(entity.getEscolaridad());
         dto.setEstadoCivil(entity.getEstadoCivil());
 
-        if (entity.getUsuario() != null) dto.setIdUsuario(entity.getUsuario().getId());
         if (entity.getDepartamento() != null) dto.setIdDepartamento(entity.getDepartamento().getId());
         if (entity.getExpediente() != null) dto.setNumeroExpediente(entity.getExpediente().getNumeroExpediente());
 
@@ -189,7 +168,7 @@ public class PacientesService {
             respDto.setDui(entity.getResponsable().getDui());
             respDto.setTelefono(entity.getResponsable().getTelefono());
             respDto.setParentesco(entity.getResponsable().getParentesco());
-            dto.setResponsableNombre(respDto);
+            dto.setResponsable(respDto);
         }
 
         return dto;

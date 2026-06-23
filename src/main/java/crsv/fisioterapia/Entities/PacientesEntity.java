@@ -9,11 +9,11 @@ import lombok.ToString;
 import java.time.LocalDate;
 
 @Entity
-@Table(name="PACIENTES")
+@Table(name = "PACIENTES")
 @Getter
 @Setter
-@ToString(exclude = {"expediente", "responsable"}) // Evita recursión de Lombok
-@EqualsAndHashCode(exclude = {"expediente", "responsable"}) // Evita recursión de Lombok
+@ToString(exclude = {"expediente", "responsable"})
+@EqualsAndHashCode(exclude = {"expediente", "responsable"})
 public class PacientesEntity {
 
     @Id
@@ -22,51 +22,46 @@ public class PacientesEntity {
     @SequenceGenerator(name = "seq_Pacientes", sequenceName = "seq_Pacientes", allocationSize = 1)
     private Long id;
 
-    @Column(name = "NOMBRE")
+    @Column(name = "NOMBRE", length = 255)
     private String nombre;
 
-    @Column(name = "DUI")
+    @Column(name = "DUI", length = 10)
     private String dui;
 
-    @Column(name = "DUE")
+    @Column(name = "DUE", length = 7)
     private String due;
 
     @Column(name = "FECHANACIMIENTO")
     private LocalDate fechaNacimiento;
 
-    @Column(name = "TELEFONO")
+    @Column(name = "TELEFONO", length = 9)
     private String telefono;
 
-    @Column(name = "MUNICIPIO")
+    @Column(name = "MUNICIPIO", length = 50)
     private String municipio;
 
-    @Column(name = "DIRECCION")
+    @Column(name = "DIRECCION", length = 400)
     private String direccion;
 
-    @Column(name = "ESCOLARIDAD")
+    @Column(name = "ESCOLARIDAD", length = 50)
     private String escolaridad;
 
-    @Column(name = "ESTADOCIVIL")
+    @Column(name = "ESTADOCIVIL", length = 50)
     private String estadoCivil;
 
-    // Relación uno a uno con la tabla Expedientes
-    @OneToOne(cascade = CascadeType.ALL)
+    // FK a Expedientes
+    @ManyToOne(cascade = CascadeType.ALL)
     @JoinColumn(name = "IDEXPEDIENTE", referencedColumnName = "IDEXPEDIENTE")
-    @JsonIgnoreProperties("paciente") // Rompe el bucle infinito al serializar a JSON
+    @JsonIgnoreProperties("pacientes")
     private ExpedientesEntity expediente;
 
-    // Relación muchos a uno con Usuarios
-    @ManyToOne
-    @JoinColumn(name = "IDUSUARIO", referencedColumnName = "IDUSUARIO")
-    private UsuariosEntity usuario;
-
-    // Relación muchos a uno con Departamentos
+    // FK a Departamentos
     @ManyToOne
     @JoinColumn(name = "IDDEPARTAMENTO", referencedColumnName = "IDDEPARTAMENTO")
     private DepartamentosEntity departamento;
 
-    // Relación inversa con ResponsableEntity
+    // Relación inversa con Responsable (un paciente puede tener un responsable)
     @OneToOne(mappedBy = "paciente", cascade = CascadeType.ALL)
-    @JsonIgnoreProperties("paciente") // Aseguramos romper ciclo también con el responsable si es bidireccional
+    @JsonIgnoreProperties("paciente")
     private ResponsableEntity responsable;
 }

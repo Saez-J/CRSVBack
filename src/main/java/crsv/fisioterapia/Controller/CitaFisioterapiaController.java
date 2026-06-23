@@ -4,14 +4,16 @@ import crsv.fisioterapia.Models.DTO.CitaFisioterapiaDTO;
 import crsv.fisioterapia.Service.CitaFisioterapiaService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/ApiFisioterapia")
-@CrossOrigin(origins = "*") // Permite la conexión desde tu frontend local en el puerto 5501
+@CrossOrigin(origins = "*")
 public class CitaFisioterapiaController {
 
     @Autowired
@@ -22,13 +24,26 @@ public class CitaFisioterapiaController {
         return ResponseEntity.ok(fisioService.obtenerTodas());
     }
 
+    @GetMapping("/Buscar/{id}")
+    public ResponseEntity<?> buscarPorId(@PathVariable Long id) {
+        try {
+            return ResponseEntity.ok(fisioService.obtenerPorId(id));
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("mensaje", e.getMessage()));
+        }
+    }
+
     @PostMapping("/Registro")
     public ResponseEntity<?> registrarCita(@Valid @RequestBody CitaFisioterapiaDTO dto) {
         try {
             CitaFisioterapiaDTO nuevaCita = fisioService.registrarNuevaCita(dto);
-            return ResponseEntity.ok(nuevaCita);
+            return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
+                    "status", "Success",
+                    "mensaje", "Cita registrada correctamente",
+                    "data", nuevaCita
+            ));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(new ResponseMensaje("Error: " + e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("mensaje", "Error: " + e.getMessage()));
         }
     }
 
@@ -36,17 +51,24 @@ public class CitaFisioterapiaController {
     public ResponseEntity<?> actualizarCita(@PathVariable Long id, @Valid @RequestBody CitaFisioterapiaDTO dto) {
         try {
             CitaFisioterapiaDTO citaActualizada = fisioService.actualizarCita(id, dto);
-            return ResponseEntity.ok(citaActualizada);
+            return ResponseEntity.ok(Map.of(
+                    "status", "Success",
+                    "mensaje", "Cita actualizada correctamente",
+                    "data", citaActualizada
+            ));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(new ResponseMensaje("Error: " + e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("mensaje", "Error: " + e.getMessage()));
         }
     }
 
-    // Clase interna auxiliar para formatear los mensajes de error en JSON de forma limpia
-    private static class ResponseMensaje {
-        private String mensaje;
-        public ResponseMensaje(String mensaje) { this.mensaje = mensaje; }
-        public String getMensaje() { return mensaje; }
-        public void setMensaje(String mensaje) { this.mensaje = mensaje; }
+    @DeleteMapping("/Eliminar/{id}")
+    public ResponseEntity<?> eliminarCita(@PathVariable Long id) {
+        try {
+            fisioService.eliminarCita(id);
+            return ResponseEntity.noContent().build();
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("mensaje", "No se pudo eliminar: " + e.getMessage()));
+        }
     }
 }

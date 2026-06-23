@@ -1,5 +1,6 @@
 package crsv.fisioterapia.Entities;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -15,7 +16,7 @@ public class ResponsableEntity {
     @Id
     @Column(name = "IDRESPONSABLE")
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "seq_responsables")
-    @SequenceGenerator(name = "seq_responsables", sequenceName = "seq_responsables", allocationSize = 1)
+    @SequenceGenerator(name = "seq_responsables", sequenceName = "seq_Responsables", allocationSize = 1)
     private Long id;
 
     @Column(name = "NOMBRERESPONSABLE", nullable = false, length = 100)
@@ -33,8 +34,8 @@ public class ResponsableEntity {
     @Column(name = "PARENTESCO", nullable = false, length = 50)
     private String parentesco;
 
-    // Relación con el Paciente
     @OneToOne
     @JoinColumn(name = "IDPACIENTE", referencedColumnName = "IDPACIENTE", nullable = false)
+    @JsonIgnoreProperties("responsable")
     private PacientesEntity paciente;
 }

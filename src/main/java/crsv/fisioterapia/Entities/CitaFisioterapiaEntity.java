@@ -6,12 +6,14 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
 
+import java.util.List;
+
 @Entity
 @Table(name = "CITAFISIOTERAPIA")
 @Getter
 @Setter
-@ToString
-@EqualsAndHashCode
+@ToString(exclude = "detalles")
+@EqualsAndHashCode(exclude = "detalles")
 public class CitaFisioterapiaEntity {
 
     @Id
@@ -23,98 +25,29 @@ public class CitaFisioterapiaEntity {
     @Column(name = "EDAD")
     private Integer edad;
 
-    @Column(name = "SEXO")
+    @Column(name = "SEXO", length = 9)
     private String sexo;
 
-    @Column(name = "NUMERORECIBO")
+    @Column(name = "NUMERORECIBO", length = 50)
     private String numeroRecibo;
 
-    @Column(name = "HISTORIACLINICA")
+    @Column(name = "HISTORIACLINICA", length = 2000)
     private String historiaClinica;
 
-    @Column(name = "EVALUACIONPALPATORIA")
-    private String evaluacionPalpatoria;
-
-    @Column(name = "TONO")
-    private String tono;
-
-    @Column(name = "TROFISMO")
-    private String trofismo;
-
-    @Column(name = "PIEL")
-    private String piel;
-
-    @Column(name = "INFLAMACION")
-    private String inflamacion;
-
-    @Column(name = "CICATRIZ")
-    private String cicatriz;
-
-    @Column(name = "ESTADOPIEL")
-    private String estadoPiel;
-
-    @Column(name = "EDEMA")
-    private String edema;
-
-    @Column(name = "SENSIBILIDADSUPERFICIAL")
-    private String sensibilidadSuperficial;
-
-    @Column(name = "SENSIBILIDADPROFUNDA")
-    private String sensibilidadProfunda;
-
-    @Column(name = "EXAMENPOSTURAL")
-    private String examenPostural;
-
-    @Column(name = "EVALUACIONMUCULAR")
-    private String evaluacionMuscular;
-
-    @Column(name = "EVALUACIONARTICULAR")
-    private String evaluacionArticular;
-
-    @Column(name = "PRUEBASAREALIZAR")
-    private String pruebasARealizar;
-
-    @Column(name = "POSITIVONEGATIVO")
-    private String positivoNegativo;
-
-    @Column(name = "OBSERVACIONES")
-    private String observaciones;
-
-    @Column(name = "USOADITAMENTOS")
-    private String usoAditamentos; // 'S' o 'N'
-
-    @Column(name = "USOADITAMENTOTIPO")
-    private String usoAditamentoTipo;
-
-    @Column(name = "OBJETIVOSPLANTRATAMIENTO")
+    @Column(name = "OBJETIVOSPLANTRATAMIENTO", length = 2000)
     private String objetivosPlanTratamiento;
 
-    // --- NUEVOS CAMPOS HÍBRIDOS PARA TEXTO LIBRE ---
-    @Column(name = "DETALLEMARCHAEXTRA")
-    private String detalleMarchaExtra;
-
-    @Column(name = "DETALLEAPOYOEXTRA")
-    private String detalleApoyoExtra;
-
-    // --- RELACIONES CON TABLAS MAESTRAS (OPCIONALES) ---
+    // Relación con Pacientes
     @ManyToOne
-    @JoinColumn(name = "IDTIPOMARCHA", referencedColumnName = "IDTIPOMARCHA")
-    private TiposMarchasEntity tipoMarcha;
-
-    @ManyToOne
-    @JoinColumn(name = "IDTIPOAPOYO", referencedColumnName = "IDTIPOAPOYO")
-    private TiposApoyosEntity tipoApoyo;
-
-    // --- RELACIONES OBLIGATORIAS ---
-    @ManyToOne
-    @JoinColumn(name = "IDPACIENTE", referencedColumnName = "IDPACIENTE")
+    @JoinColumn(name = "IDPACIENTE", referencedColumnName = "IDPACIENTE", nullable = false)
     private PacientesEntity paciente;
 
+    // Relación con Licenciados
     @ManyToOne
-    @JoinColumn(name = "IDEXPEDIENTE", referencedColumnName = "IDEXPEDIENTE")
-    private ExpedientesEntity expediente;
-
-    @ManyToOne
-    @JoinColumn(name = "IDLICENCIADO", referencedColumnName = "IDLICENCIADO")
+    @JoinColumn(name = "IDLICENCIADO", referencedColumnName = "IDLICENCIADO", nullable = false)
     private LicenciadosEntity licenciado;
+
+    // Relación inversa con DetallePlanTratamiento (uno a muchos)
+    @OneToMany(mappedBy = "citaFisioterapia", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<DetallePlanTratamientoEntity> detalles;
 }

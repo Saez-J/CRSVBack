@@ -1,6 +1,9 @@
 package crsv.fisioterapia.Service;
 
-import crsv.fisioterapia.Entities.*;
+import crsv.fisioterapia.Entities.CitaFisioterapiaEntity;
+import crsv.fisioterapia.Entities.DetallePlanTratamientoEntity;
+import crsv.fisioterapia.Entities.LicenciadosEntity;
+import crsv.fisioterapia.Entities.PacientesEntity;
 import crsv.fisioterapia.Models.DTO.CitaFisioterapiaDTO;
 import crsv.fisioterapia.Repositories.*;
 import jakarta.transaction.Transactional;
@@ -8,6 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -17,15 +21,21 @@ public class CitaFisioterapiaService {
 
     @Autowired private CitaFisioterapiaRepository repository;
     @Autowired private PacientesRepository pacienteRepo;
-    @Autowired private ExpedientesRepository expedienteRepo;
     @Autowired private LicenciadosRepository licenciadoRepo;
-    @Autowired private TiposMarchasRepository marchaRepo;
-    @Autowired private TiposApoyosRepository apoyoRepo;
+    @Autowired private CatModalidadesRepository modalidadRepo;
+    @Autowired private CatTecnicasRepository tecnicaRepo;
+    @Autowired private DetallePlanTratamientoRepository detalleRepo;
 
     public List<CitaFisioterapiaDTO> obtenerTodas() {
         return repository.findAll().stream()
                 .map(this::convertirADTO)
                 .collect(Collectors.toList());
+    }
+
+    public CitaFisioterapiaDTO obtenerPorId(Long id) {
+        CitaFisioterapiaEntity entity = repository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Cita no encontrada con ID: " + id));
+        return convertirADTO(entity);
     }
 
     @Transactional
@@ -34,30 +44,22 @@ public class CitaFisioterapiaService {
             PacientesEntity paciente = pacienteRepo.findById(json.getIdPaciente())
                     .orElseThrow(() -> new RuntimeException("Paciente no encontrado"));
 
-            ExpedientesEntity expediente = expedienteRepo.findById(json.getIdExpediente())
-                    .orElseThrow(() -> new RuntimeException("Expediente no encontrado"));
-
             LicenciadosEntity licenciado = licenciadoRepo.findById(json.getIdLicenciado())
                     .orElseThrow(() -> new RuntimeException("Licenciado asignado no existe"));
 
             CitaFisioterapiaEntity entity = new CitaFisioterapiaEntity();
             mapearDtoAEntity(json, entity);
-
             entity.setPaciente(paciente);
-            entity.setExpediente(expediente);
             entity.setLicenciado(licenciado);
 
-            // Asignación condicional de llaves foráneas maestras (Marchas y Apoyos)
-            if (json.getIdTipoMarcha() != null) {
-                marchaRepo.findById(json.getIdTipoMarcha()).ifPresent(entity::setTipoMarcha);
-            }
-            if (json.getIdTipoApoyo() != null) {
-                apoyoRepo.findById(json.getIdTipoApoyo()).ifPresent(entity::setTipoApoyo);
-            }
+            CitaFisioterapiaEntity guardada = repository.save(entity);
 
-            return convertirADTO(repository.save(entity));
+            // Guardar detalles del plan de tratamiento
+            guardarDetalles(guardada, json);
+
+            return convertirADTO(repository.findById(guardada.getId()).orElse(guardada));
         } catch (Exception e) {
-            log.error("Error al registrar ficha de fisioterapia: {}", e.getMessage());
+            log.error("Error al registrar cita de fisioterapia: {}", e.getMessage());
             throw new RuntimeException("Error al procesar el guardado: " + e.getMessage());
         }
     }
@@ -67,40 +69,59 @@ public class CitaFisioterapiaService {
         CitaFisioterapiaEntity entity = repository.findById(id)
                 .orElseThrow(() -> new RuntimeException("No existe registro clínico con ID: " + id));
 
-        // Actualización minuciosa para evitar sobreescritura destructiva
         if (json.getEdad() != null) entity.setEdad(json.getEdad());
         if (json.getSexo() != null) entity.setSexo(json.getSexo());
         if (json.getNumeroRecibo() != null) entity.setNumeroRecibo(json.getNumeroRecibo());
         if (json.getHistoriaClinica() != null) entity.setHistoriaClinica(json.getHistoriaClinica());
-        if (json.getEvaluacionPalpatoria() != null) entity.setEvaluacionPalpatoria(json.getEvaluacionPalpatoria());
-        if (json.getTono() != null) entity.setTono(json.getTono());
-        if (json.getTrofismo() != null) entity.setTrofismo(json.getTrofismo());
-        if (json.getPiel() != null) entity.setPiel(json.getPiel());
-        if (json.getInflamacion() != null) entity.setInflamacion(json.getInflamacion());
-        if (json.getCicatriz() != null) entity.setCicatriz(json.getCicatriz());
-        if (json.getEstadoPiel() != null) entity.setEstadoPiel(json.getEstadoPiel());
-        if (json.getEdema() != null) entity.setEdema(json.getEdema());
-        if (json.getUsoAditamentos() != null) entity.setUsoAditamentos(json.getUsoAditamentos());
-        if (json.getUsoAditamentoTipo() != null) entity.setUsoAditamentoTipo(json.getUsoAditamentoTipo());
         if (json.getObjetivosPlanTratamiento() != null) entity.setObjetivosPlanTratamiento(json.getObjetivosPlanTratamiento());
 
-        // Manejo híbrido de actualizaciones de texto o relaciones maestras
-        entity.setDetalleMarchaExtra(json.getDetalleMarchaExtra());
-        entity.setDetalleApoyoExtra(json.getDetalleApoyoExtra());
-
-        if (json.getIdTipoMarcha() != null) {
-            marchaRepo.findById(json.getIdTipoMarcha()).ifPresent(entity::setTipoMarcha);
-        } else {
-            entity.setTipoMarcha(null); // Si ahora es manual, borra la relación fija
+        if (json.getIdPaciente() != null) {
+            pacienteRepo.findById(json.getIdPaciente()).ifPresent(entity::setPaciente);
+        }
+        if (json.getIdLicenciado() != null) {
+            licenciadoRepo.findById(json.getIdLicenciado()).ifPresent(entity::setLicenciado);
         }
 
-        if (json.getIdTipoApoyo() != null) {
-            apoyoRepo.findById(json.getIdTipoApoyo()).ifPresent(entity::setTipoApoyo);
-        } else {
-            entity.setTipoApoyo(null);
+        CitaFisioterapiaEntity guardada = repository.save(entity);
+
+        // Reemplazar detalles del plan de tratamiento si se envían
+        if (json.getIdsModalidades() != null || json.getIdsTecnicas() != null) {
+            detalleRepo.deleteAll(detalleRepo.findByCitaFisioterapiaId(id));
+            guardarDetalles(guardada, json);
         }
 
-        return convertirADTO(repository.save(entity));
+        return convertirADTO(repository.findById(guardada.getId()).orElse(guardada));
+    }
+
+    @Transactional
+    public void eliminarCita(Long id) {
+        if (!repository.existsById(id)) {
+            throw new RuntimeException("ID de cita inexistente");
+        }
+        repository.deleteById(id);
+    }
+
+    // ---- MÉTODOS PRIVADOS ----
+
+    private void guardarDetalles(CitaFisioterapiaEntity cita, CitaFisioterapiaDTO json) {
+        List<Long> idsModalidades = json.getIdsModalidades() != null ? json.getIdsModalidades() : new ArrayList<>();
+        List<Long> idsTecnicas = json.getIdsTecnicas() != null ? json.getIdsTecnicas() : new ArrayList<>();
+
+        int maxSize = Math.max(idsModalidades.size(), idsTecnicas.size());
+
+        for (int i = 0; i < maxSize; i++) {
+            DetallePlanTratamientoEntity detalle = new DetallePlanTratamientoEntity();
+            detalle.setCitaFisioterapia(cita);
+
+            if (i < idsModalidades.size() && idsModalidades.get(i) != null) {
+                modalidadRepo.findById(idsModalidades.get(i)).ifPresent(detalle::setModalidad);
+            }
+            if (i < idsTecnicas.size() && idsTecnicas.get(i) != null) {
+                tecnicaRepo.findById(idsTecnicas.get(i)).ifPresent(detalle::setTecnica);
+            }
+
+            detalleRepo.save(detalle);
+        }
     }
 
     private void mapearDtoAEntity(CitaFisioterapiaDTO dto, CitaFisioterapiaEntity entity) {
@@ -108,27 +129,7 @@ public class CitaFisioterapiaService {
         entity.setSexo(dto.getSexo());
         entity.setNumeroRecibo(dto.getNumeroRecibo());
         entity.setHistoriaClinica(dto.getHistoriaClinica());
-        entity.setEvaluacionPalpatoria(dto.getEvaluacionPalpatoria());
-        entity.setTono(dto.getTono());
-        entity.setTrofismo(dto.getTrofismo());
-        entity.setPiel(dto.getPiel());
-        entity.setInflamacion(dto.getInflamacion());
-        entity.setCicatriz(dto.getCicatriz());
-        entity.setEstadoPiel(dto.getEstadoPiel());
-        entity.setEdema(dto.getEdema());
-        entity.setSensibilidadSuperficial(dto.getSensibilidadSuperficial());
-        entity.setSensibilidadProfunda(dto.getSensibilidadProfunda());
-        entity.setExamenPostural(dto.getExamenPostural());
-        entity.setEvaluacionMuscular(dto.getEvaluacionMuscular());
-        entity.setEvaluacionArticular(dto.getEvaluacionArticular());
-        entity.setPruebasARealizar(dto.getPruebasARealizar());
-        entity.setPositivoNegativo(dto.getPositivoNegativo());
-        entity.setObservaciones(dto.getObservaciones());
-        entity.setUsoAditamentos(dto.getUsoAditamentos());
-        entity.setUsoAditamentoTipo(dto.getUsoAditamentoTipo());
         entity.setObjetivosPlanTratamiento(dto.getObjetivosPlanTratamiento());
-        entity.setDetalleMarchaExtra(dto.getDetalleMarchaExtra());
-        entity.setDetalleApoyoExtra(dto.getDetalleApoyoExtra());
     }
 
     private CitaFisioterapiaDTO convertirADTO(CitaFisioterapiaEntity entity) {
@@ -138,33 +139,28 @@ public class CitaFisioterapiaService {
         dto.setSexo(entity.getSexo());
         dto.setNumeroRecibo(entity.getNumeroRecibo());
         dto.setHistoriaClinica(entity.getHistoriaClinica());
-        dto.setEvaluacionPalpatoria(entity.getEvaluacionPalpatoria());
-        dto.setTono(entity.getTono());
-        dto.setTrofismo(entity.getTrofismo());
-        dto.setPiel(entity.getPiel());
-        dto.setInflamacion(entity.getInflamacion());
-        dto.setCicatriz(entity.getCicatriz());
-        dto.setEstadoPiel(entity.getEstadoPiel());
-        dto.setEdema(entity.getEdema());
-        dto.setSensibilidadSuperficial(entity.getSensibilidadSuperficial());
-        dto.setSensibilidadProfunda(entity.getSensibilidadProfunda());
-        dto.setExamenPostural(entity.getExamenPostural());
-        dto.setEvaluacionMuscular(entity.getEvaluacionMuscular());
-        dto.setEvaluacionArticular(entity.getEvaluacionArticular());
-        dto.setPruebasARealizar(entity.getPruebasARealizar());
-        dto.setPositivoNegativo(entity.getPositivoNegativo());
-        dto.setObservaciones(entity.getObservaciones());
-        dto.setUsoAditamentos(entity.getUsoAditamentos());
-        dto.setUsoAditamentoTipo(entity.getUsoAditamentoTipo());
         dto.setObjetivosPlanTratamiento(entity.getObjetivosPlanTratamiento());
-        dto.setDetalleMarchaExtra(entity.getDetalleMarchaExtra());
-        dto.setDetalleApoyoExtra(entity.getDetalleApoyoExtra());
 
         if (entity.getPaciente() != null) dto.setIdPaciente(entity.getPaciente().getId());
-        if (entity.getExpediente() != null) dto.setIdExpediente(entity.getExpediente().getId());
         if (entity.getLicenciado() != null) dto.setIdLicenciado(entity.getLicenciado().getId());
-        if (entity.getTipoMarcha() != null) dto.setIdTipoMarcha(entity.getTipoMarcha().getId());
-        if (entity.getTipoApoyo() != null) dto.setIdTipoApoyo(entity.getTipoApoyo().getId());
+
+        // Mapear detalles del plan de tratamiento
+        if (entity.getDetalles() != null) {
+            List<CitaFisioterapiaDTO.DetalleDTO> detallesDTO = entity.getDetalles().stream().map(d -> {
+                CitaFisioterapiaDTO.DetalleDTO det = new CitaFisioterapiaDTO.DetalleDTO();
+                det.setIdDetalle(d.getId());
+                if (d.getModalidad() != null) {
+                    det.setIdModalidad(d.getModalidad().getId());
+                    det.setNombreModalidad(d.getModalidad().getNombreModalidad());
+                }
+                if (d.getTecnica() != null) {
+                    det.setIdTecnica(d.getTecnica().getId());
+                    det.setNombreTecnica(d.getTecnica().getNombreTecnica());
+                }
+                return det;
+            }).collect(Collectors.toList());
+            dto.setDetallesPlanTratamiento(detallesDTO);
+        }
 
         return dto;
     }
